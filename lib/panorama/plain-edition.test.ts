@@ -88,3 +88,26 @@ test("historical milestones have a dedicated section only for specific date", ()
  assert.match(p.history?.body || "", /1889/);
  assert.equal(p.commentary?.number, 21);
 });
+
+test("30/11: vinte manchetes com travessão e seções não numeradas", () => {
+  const doc = ["30 de novembro de 2026", "📌 ABERTURA DO DIA", "Introdução.",
+    "📊 TERMÔMETRO ECONÔMICO", "Dólar: R$ 5,51", "Leitura do mercado:",
+    "Juros elevados.", "🇧🇷 BRASIL — ECONOMIA E POLÍTICA",
+    ...Array.from({length:20}, (_, i) => [
+      String(i+1).padStart(2,"0") + " — TÍTULO DA NOTÍCIA",
+      "Texto.", "💡 Educação financeira:", "Complemento.", "Fontes: Valor Econômico."
+    ]).flat(),
+    "📅 AGENDA — O QUE ACOMPANHAR NESTA SEMANA", "* Evento.",
+    "📚 HISTÓRIA E MEMÓRIA", "30 DE NOVEMBRO — DIA DO ESTATUTO DA TERRA",
+    "Fato histórico.", "✍️ A VISÃO DO COMENTARISTA", "Opinião.",
+    "📰 FONTES CONSULTADAS", "* Valor Econômico", "🌐 PANORAMA 360°", "Rodapé."
+  ].join("\n");
+  const p = parsePanoramaEdition(doc);
+  assert.equal(p.news.length, 20);
+  assert.match(p.thermometer?.body || "", /Dólar/);
+  assert.match(p.history?.body || "", /Fato histórico/);
+  assert.equal(p.commentary?.body, "Opinião.");
+  assert.match(p.news[19].body, /Fontes: Valor/);
+  assert.doesNotMatch(p.news[19].body, /Evento/);
+  assert.doesNotMatch(p.sources, /Rodapé/);
+});

@@ -56,7 +56,7 @@ export function editionDateFromText(input: string): string | null {
 function sectionHeader(line: string): PanoramaSection | null {
   // The printed number is optional and never used as a fixed section count.
   // Requiring uppercase headings avoids treating internal numbered lists as news.
-  const match = line.match(/^(.{0,16}?)\s*(\d{1,3})\.\s+(.+)$/u);
+  const match = line.match(/^([^\p{L}\p{N}]{0,16}?)\s*(\d{1,3})(?:[.):]|[—–-])\s+(.+)$/u);
   if (!match) return null;
   const title = match[3].trim();
   if (title.length < 5 || title !== title.toLocaleUpperCase("pt-BR")) return null;
@@ -76,6 +76,8 @@ export function parsePanoramaEdition(input: string): ParsedPanorama {
   let active: PanoramaSection | null = null;
   let body: string[] = [];
   let inSources = false;
+  let skipAgenda = false;
+  let categoryIcon = "";
   const sourceLines: string[] = [];
   const commit = () => {
     if (!active) return;
@@ -83,7 +85,7 @@ export function parsePanoramaEdition(input: string): ParsedPanorama {
     if (compact(active.title).includes("VISAO DO COMENTARISTA")) {
       active.body = trimSignature(active.body);
       result.commentary = active;
-    } else if (isDateMilestones(active.title)) {
+    } else if (isDateMilestones(active.title) || (active.number === null && compact(active.title) === "HISTORIA E MEMORIA")) {
       result.history = active;
     } else if (compact(active.title).includes("TERMOMETRO ECONOMICO")) {
       result.thermometer = active;
@@ -100,12 +102,13 @@ export function parsePanoramaEdition(input: string): ParsedPanorama {
     const line = original.trim();
     if (separator.test(line)) continue;
     const upper = compact(line);
+    const heading = compact(line.replace(/^[^\p{L}]+/u, ""));
     if (inSources) {
-      if (/^PANORAMA 360/.test(upper)) continue;
+      if (/^PANORAMA 360/.test(heading)) break;
       sourceLines.push(original);
       continue;
     }
-    if (/^(?:FONTES\b|FONTES EDITORIAIS\b|FONTES COMPLEMENTARES\b)/.test(upper)) {
+    if (/^FONTES(?: CONSULTADAS| EDITORIAIS| COMPLEMENTARES| E REFERENCIAS|\s*[—–-]|\s*$)/.test(heading) || /^FONTES\s*:/.test(heading) && !active) {
       commit();
       inSources = true;
       sourceLines.push(original);
@@ -135,16 +138,36 @@ export function parsePanoramaEdition(input: string): ParsedPanorama {
       body.push(original);
       continue;
     }
-    if (numbered) {
+    if (/^AGENDA(?:\s*[—–-]|$)/.test(heading)) {
       commit();
-      active = numbered;
+      skipAgenda = true;
       continue;
     }
-    if (isDateMilestones(line.replace(/^[^\p{L}]+/u, ""))) {
+    if (/^(?:BRASIL|MUNDO)\s*[—–-]|^NEGOCIOS, INVESTIMENTOS|^TECNOLOGIA, INOVACAO|^MEIO AMBIENTE E ECONOMIA$/.test(heading) && line === line.toLocaleUpperCase("pt-BR")) {
+      commit();
+      categoryIcon = line.match(/^[^\p{L}\p{N}]+/u)?.[0].trim() || "";
+      skipAgenda = false;
+      continue;
+    }
+    if (numbered) {
+      commit();
+      skipAgenda = false;
+      active = { ...numbered, icon: numbered.icon || categoryIcon };
+      continue;
+    }
+    if (isDateMilestones(line.replace(/^[^\p{L}]+/u, "")) || heading === "HISTORIA E MEMORIA") {
+      skipAgenda = false;
       commit();
       active = { number: null, icon: "📜", title: line.replace(/^[^\p{L}]+/u, ""), body: "" };
       continue;
     }
+    if (heading === "TERMOMETRO ECONOMICO") {
+      commit();
+      skipAgenda = false;
+      active = { number: null, icon: "📊", title: "TERMÔMETRO ECONÔMICO", body: "" };
+      continue;
+    }
+    if (skipAgenda) continue;
     if (isOpeningHeading(line)) {
       commit();
       active = { number: null, icon: "📌", title: line.replace(/^[^\p{L}]+/u, ""), body: "" };
@@ -169,7 +192,7 @@ export function splitImpact(body: string) {
   const lines = body.split("\n");
   const index = lines.findIndex((line) => {
     const name = compact(line.replace(/^[💡🔎⚖️\s]+/gu, ""));
-    return /^(?:POR QUE IMPORTA\??|O QUE OBSERVAR\??)$/.test(name);
+    return /^(?:POR QUE IMPORTA\??|O QUE OBSERVAR\??|EDUCACAO FINANCEIRA:)$/.test(name);
   });
   if (index < 0) return { body: body.trim(), impact: "" };
   return {

@@ -56,7 +56,7 @@ export function editionDateFromText(input: string): string | null {
 function sectionHeader(line: string): PanoramaSection | null {
   // The printed number is optional and never used as a fixed section count.
   // Requiring uppercase headings avoids treating internal numbered lists as news.
-  const match = line.match(/^([^\p{L}\p{N}]{0,16}?)\s*(\d{1,3})(?:[.):]|[—–-])\s+(.+)$/u);
+  const match = line.match(/^([^\p{L}\p{N}]{0,16}?)\s*(\d{1,3})\s*(?:[.):]|[—–-])\s+(.+)$/u);
   if (!match) return null;
   const title = match[3].trim();
   if (title.length < 5 || title !== title.toLocaleUpperCase("pt-BR")) return null;

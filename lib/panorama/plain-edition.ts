@@ -115,7 +115,7 @@ export function parsePanoramaEdition(input: string): ParsedPanorama {
       sourceLines.push(original);
       continue;
     }
-    if (/^FONTES(?: CONSULTADAS| EDITORIAIS| COMPLEMENTARES| E REFERENCIAS|\s*[—–-]|\s*$)/.test(heading) || /^FONTES\s*:/.test(heading) && !active) {
+    if (/^FONTES(?: CONSULTADAS| EDITORIAIS| COMPLEMENTARES| E REFERENCIAS|\s*[—–-]|\s*$)/.test(heading)) {
       commit();
       inSources = true;
       sourceLines.push(original);
@@ -150,7 +150,7 @@ export function parsePanoramaEdition(input: string): ParsedPanorama {
       skipAgenda = true;
       continue;
     }
-    if (/^(?:BRASIL|MUNDO)\s*[—–-]|^NEGOCIOS, INVESTIMENTOS|^TECNOLOGIA, INOVACAO|^MEIO AMBIENTE E ECONOMIA$/.test(heading) && line === line.toLocaleUpperCase("pt-BR")) {
+    if (!numbered && /^(?:BRASIL|MUNDO)\s*[—–-]|^NEGOCIOS, INVESTIMENTOS|^TECNOLOGIA, INOVACAO|^MEIO AMBIENTE E ECONOMIA$/.test(heading) && line === line.toLocaleUpperCase("pt-BR")) {
       commit();
       categoryIcon = line.match(/^[^\p{L}\p{N}]+/u)?.[0].trim() || "";
       skipAgenda = false;
@@ -204,7 +204,7 @@ export function splitImpact(body: string) {
   const lines = body.split("\n");
   const index = lines.findIndex((line) => {
     const name = compact(line.replace(/^[💡🔎⚖️\s]+/gu, ""));
-    return /^(?:POR QUE IMPORTA\??|O QUE OBSERVAR\??|EDUCACAO FINANCEIRA:)$/.test(name);
+    return /^(?:POR QUE IMPORTA\??:?|O QUE OBSERVAR\??:?|EDUCACAO FINANCEIRA:)$/.test(name);
   });
   if (index < 0) return { body: body.trim(), impact: "" };
   return {

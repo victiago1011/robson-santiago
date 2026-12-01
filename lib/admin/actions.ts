@@ -56,7 +56,7 @@ export async function signInAdmin(
   }
 
   await writeAuthCookies(session);
-  redirect("/admin");
+  redirect("/admin/panorama");
 }
 
 export async function signOutAdmin(): Promise<void> {

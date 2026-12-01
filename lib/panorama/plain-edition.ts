@@ -26,6 +26,13 @@ const months: Record<string, number> = {
 };
 const compact = (value: string) => value.normalize("NFD")
   .replace(/[\u0300-\u036f]/g, "").toLocaleUpperCase("pt-BR").replace(/\s+/g, " ").trim();
+export function normalizePanoramaText(input: string): string {
+  return input.replace(/\r\n?/g, "\n").replace(/[\uFEFF\u200B]/g, "")
+    .replace(/\[([^\]\n]+)\]\(https?:\/\/fonts\.gstatic\.com\/s\/e\/notoemoji\/[^)\n]+\)/gu, "$1")
+    .replace(/\\[ \t]*$/gm, "").replace(/^\\([*])/gm, "$1")
+    .replace(/^(\s*)#{1,6}\s+/gm, "$1")
+    .replace(/^(\s*)\*\*(.+?)\*\*\s*$/gm, "$1$2");
+}
 const trimBody = (lines: string[]) => lines.join("\n").trim();
 const separator = /^(?:⸻+|[-—–━─]{3,})$/u;
 
@@ -41,9 +48,9 @@ const isOpeningHeading = (line: string) => {
 };
 
 export function editionDateFromText(input: string): string | null {
-  const header = input.slice(0, 1600);
+  const header = normalizePanoramaText(input).slice(0, 1600);
   const plain = compact(header);
-  const match = plain.match(/\b(\d{1,2}) DE (JANEIRO|FEVEREIRO|MARCO|ABRIL|MAIO|JUNHO|JULHO|AGOSTO|SETEMBRO|OUTUBRO|NOVEMBRO|DEZEMBRO) DE (\d{4})\b/);
+  const match = plain.match(/\b(\d{1,2})[º°ª]? DE (JANEIRO|FEVEREIRO|MARCO|ABRIL|MAIO|JUNHO|JULHO|AGOSTO|SETEMBRO|OUTUBRO|NOVEMBRO|DEZEMBRO) DE (\d{4})\b/);
   if (!match) return null;
   const day = Number(match[1]);
   const month = months[match[2]];
@@ -72,7 +79,7 @@ export function parsePanoramaEdition(input: string): ParsedPanorama {
     date: editionDateFromText(input),
     opening: null, thermometer: null, news: [], commentary: null, history: null, sources: "",
   };
-  const normalized = input.replace(/\r\n?/g, "\n").replace(/\uFEFF/g, "");
+  const normalized = normalizePanoramaText(input);
   let active: PanoramaSection | null = null;
   let body: string[] = [];
   let inSources = false;
@@ -147,6 +154,11 @@ export function parsePanoramaEdition(input: string): ParsedPanorama {
       commit();
       categoryIcon = line.match(/^[^\p{L}\p{N}]+/u)?.[0].trim() || "";
       skipAgenda = false;
+      continue;
+    }
+    if (/^EDUCACAO FINANCEIRA\s*[—–-]/.test(heading)) {
+      commit();
+      active = { number: null, icon: "💰", title: line.replace(/^[^\p{L}]+/u, ""), body: "" };
       continue;
     }
     if (numbered) {
